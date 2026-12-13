@@ -43,14 +43,33 @@ jobs:
             -t webapp:${{ steps.meta.outputs.tag }} \
             -f app/Containerfile app
 
+     # - name: Smoke test the image
+     #   run: |
+     #     podman run -d --name smoke -p 8080:8080 webapp:${{ steps.meta.outputs.tag }}
+     #     for i in $(seq 1 20); do
+     #       curl -fsS http://localhost:8080/health && break
+     #       sleep 1
+     #     done
+     #     curl -fsS http://localhost:8080/version
+     #     podman rm -f smoke
+
       - name: Smoke test the image
         run: |
           podman run -d --name smoke -p 8080:8080 webapp:${{ steps.meta.outputs.tag }}
-          for i in $(seq 1 20); do
-            curl -fsS http://localhost:8080/health && break
+          ok=false
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health; then ok=true; break; fi
             sleep 1
           done
-          curl -fsS http://localhost:8080/version
+          echo "--- container status ---"
+          podman ps -a --filter name=smoke
+          echo "--- container logs ---"
+          podman logs smoke || true
+          if [ "$ok" != true ]; then
+            echo "App never became healthy"
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:8080/version
           podman rm -f smoke
 
       # On main: push to ECR with an immutable tag.
