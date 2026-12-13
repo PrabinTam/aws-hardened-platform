@@ -10,7 +10,7 @@ locals {
 
 # -----------------------------------------------------------------------------
 # What the servers run. deploy_app = false: stock Red Hat AMI + placeholder.
-# deploy_app = true: our Packer-built AMI + the app container at app_image_tag.
+# deploy_app = true: our STIG-hardened AMI + the app container at app_image_tag.
 # -----------------------------------------------------------------------------
 data "aws_ami" "redhat" {
   most_recent = true
@@ -27,8 +27,8 @@ data "aws_ami" "redhat" {
   }
 }
 
-# Newest AMI built by the image pipeline. Only looked up once the app is on,
-# because before the first Packer build there is nothing to find.
+# Newest STIG-hardened AMI built by the image pipeline. Only AMIs that passed
+# the OpenSCAP score gate exist, because a failing build creates no AMI.
 data "aws_ami" "base" {
   count = var.deploy_app ? 1 : 0
 
@@ -37,7 +37,7 @@ data "aws_ami" "base" {
 
   filter {
     name   = "name"
-    values = ["${var.project}-base-*"]
+    values = ["${var.project}-stig-*"]
   }
 }
 
