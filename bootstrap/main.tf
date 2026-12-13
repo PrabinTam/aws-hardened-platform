@@ -92,15 +92,15 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:aud"
-      #values   = ["sts.amazonaws.com"]
-      values   = ["repo:${coalesce(var.github_sub_repo, var.github_repo)}:*"]
+      values   = ["sts.amazonaws.com"]
     }
 
     # Only workflows in this one repository can assume the role.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      #values   = ["repo:${var.github_repo}:*"]
+      values   = ["repo:${coalesce(var.github_sub_repo, var.github_repo)}:*"]
     }
   }
 }
