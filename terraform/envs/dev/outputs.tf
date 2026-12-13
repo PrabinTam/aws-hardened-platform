@@ -9,3 +9,7 @@ output "asg_name" {
 output "ami" {
   value = "${module.compute.ami_name} (${module.compute.ami_id})"
 }
+
+output "running" {
+  value = var.deploy_app ? "app ${var.app_image_tag}" : "step 1 placeholder"
+}

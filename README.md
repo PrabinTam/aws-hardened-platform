@@ -10,18 +10,24 @@ change ships through GitHub Actions.
 bootstrap/                 One-time setup, applied locally: state bucket, GitHub OIDC role,
                            ECR repository, budget alert
 terraform/
-  modules/network/         VPC, public + private subnets, routing
-  modules/compute/         ALB, security groups, launch template, Auto Scaling Group
+  modules/network/         VPC, public + private subnets, routing, VPC endpoints
+  modules/compute/         ALB, security groups, server IAM role, launch template, ASG
   envs/dev/                The dev environment (calls the modules)
-    user-data/             Server boot script (step 1: placeholder service)
-.github/workflows/infra.yml  Plan on pull request, apply on merge to main
+    terraform.tfvars       What dev runs: deploy_app + app_image_tag
+    user-data/             Boot scripts: placeholder (step 1), webapp Quadlet (step 2)
+app/                       Flask app + Containerfile (python:3.12-slim)
+packer/                    Base AMI: RHEL 9 + Podman + AWS CLI + ecr-login
+.github/workflows/
+  infra.yml                Terraform: plan on PR, apply on merge
+  app.yml                  Build + smoke test on PR; push to ECR on merge
+  image.yml                Packer validate on PR; build AMI on merge
 docs/screenshots/          Screenshots for the project write-up
 ```
 
 ## Status
 
 - [x] Step 1: Foundation (state backend, OIDC, VPC, ALB, ASG on stock RHEL 9)
-- [ ] Step 2: Application container, app pipeline, VPC endpoints
+- [x] Step 2: Application container, app pipeline, base AMI, VPC endpoints
 - [ ] Step 3: Hardened AMI pipeline (Packer, Ansible, OpenSCAP)
 - [ ] Step 4: Checkov, prod approval, rolling deploys, CloudWatch
 - [ ] Step 5: Validation and documentation
@@ -34,6 +40,13 @@ docs/screenshots/          Screenshots for the project write-up
 - **Servers are private.** They have no public IPs and no route to the
   internet. The only inbound path is the ALB, on the app port.
 - **IMDSv2 required, encrypted root volumes, locked default security group.**
+- **One path to production.** The app and image pipelines only publish
+  artifacts. What the servers run is set in `envs/dev/terraform.tfvars` and
+  changed through reviewed pull requests to the infra pipeline.
+- **No NAT gateway.** Servers reach ECR through interface endpoints and S3
+  through a free gateway endpoint; they still have no internet route.
+- **Containers as systemd services.** Podman Quadlet runs the app, restarts it
+  on failure, and kills it when its health check fails.
 - **State in S3** with versioning, encryption, TLS-only access and native
   S3 locking (`use_lockfile`).
 

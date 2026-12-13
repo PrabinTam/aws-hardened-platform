@@ -11,9 +11,13 @@ output "app_security_group_id" {
 }
 
 output "ami_id" {
-  value = data.aws_ami.rhel9.id
+  value = data.aws_ami.selected.id
 }
 
 output "ami_name" {
-  value = data.aws_ami.rhel9.name
+  value = data.aws_ami.selected.name
+}
+
+output "workload_role_name" {
+  value = aws_iam_role.workload.name
 }
