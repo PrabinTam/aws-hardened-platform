@@ -86,7 +86,7 @@ source "amazon-ebs" "rhel9" {
     Stage         = "stig"
     GitSha        = var.git_sha
     SourceAmi     = "{{ .SourceAMI }}"
-    StigThreshold = tostring(var.stig_threshold)
+    StigThreshold = "${var.stig_threshold}"
     ManagedBy     = "packer"
   }
 
