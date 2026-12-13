@@ -18,3 +18,4 @@ bootstrap/terraform.tfvars
 
 # Packer
 packer/manifest.json
+packer/compliance/

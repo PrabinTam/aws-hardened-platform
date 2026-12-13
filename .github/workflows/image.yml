@@ -20,9 +20,13 @@ concurrency:
   group: image-build
   cancel-in-progress: false
 
+env:
+  TEMPLATE: rhel9-stig.pkr.hcl
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: packer
@@ -35,34 +39,47 @@ jobs:
 
       - name: Init and validate
         run: |
-          packer init base.pkr.hcl
-          packer fmt -check base.pkr.hcl
-          packer validate -var "git_sha=${GITHUB_SHA::7}" base.pkr.hcl
+          packer init $TEMPLATE
+          packer fmt -check $TEMPLATE
+          packer validate -var "git_sha=${GITHUB_SHA::7}" $TEMPLATE
 
-      # Building an AMI takes ~10 minutes and costs a little, so only on main.
+      # A STIG build takes 30-60 minutes, so only on main.
       - uses: aws-actions/configure-aws-credentials@v4
         if: github.event_name != 'pull_request'
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          role-duration-seconds: 3600
+          role-duration-seconds: 7200
 
-      - name: Build AMI
+      - name: Build hardened AMI
         if: github.event_name != 'pull_request'
         run: |
+          mkdir -p compliance
           packer build -color=false \
             -var "git_sha=${GITHUB_SHA::7}" \
             -var "region=${{ vars.AWS_REGION }}" \
-            base.pkr.hcl
+            $TEMPLATE
 
-      - name: Summary
+      - name: Tag AMI with its score
         if: github.event_name != 'pull_request'
         run: |
           AMI=$(jq -r '.builds[-1].artifact_id' manifest.json | cut -d: -f2)
+          SCORE=$(jq -r '.score' compliance/results.json)
+          aws ec2 create-tags --resources "$AMI" --tags Key=StigScore,Value="$SCORE"
           {
-            echo "### AMI built"
+            echo "### Hardened AMI built"
             echo ""
-            echo "\`$AMI\`"
+            echo "| AMI | STIG score | Threshold | Passed | Failed |"
+            echo "|---|---|---|---|---|"
+            jq -r --arg ami "$AMI" '"| `\($ami)` | \(.score) | \(.threshold) | \(.passed) | \(.failed) |"' compliance/results.json
             echo ""
-            echo "Terraform picks the newest \`hardened-platform-base-*\` AMI automatically once \`deploy_app = true\`."
+            echo "Full OpenSCAP report: download the **compliance-report** artifact."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the scan results
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-report
+          path: packer/compliance/
+          if-no-files-found: ignore

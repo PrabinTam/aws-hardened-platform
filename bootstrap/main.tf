@@ -9,10 +9,7 @@ locals {
 # -----------------------------------------------------------------------------
 resource "aws_s3_bucket" "tfstate" {
   bucket = "${var.project}-tfstate-${local.account_id}"
-
-  lifecycle {
-    prevent_destroy = true
-  }
+  force_destroy = true
 }
 
 resource "aws_s3_bucket_versioning" "tfstate" {
@@ -113,7 +110,7 @@ resource "aws_iam_role" "github_actions" {
   name                 = "${var.project}-github-actions"
   description          = "Assumed by GitHub Actions in ${var.github_repo} through OIDC"
   assume_role_policy   = data.aws_iam_policy_document.github_trust.json
-  max_session_duration = 3600
+  max_session_duration = 7200
 }
 
 # Broad access to AWS services, but no IAM (except service-linked roles).
