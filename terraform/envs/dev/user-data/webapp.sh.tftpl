@@ -1,0 +1,50 @@
+#!/bin/bash
+# Boot script for app servers (rendered by Terraform; "image" is filled in).
+# The AMI already has Podman, the AWS CLI and /usr/local/bin/ecr-login.
+# This script only writes what differs per server and per release:
+#   /etc/webapp/instance.env              instance details for /version
+#   /etc/containers/systemd/webapp.container   the Quadlet unit, pinned to one image
+set -euo pipefail
+
+IMDS=http://169.254.169.254/latest
+TOKEN=$(curl -sS -X PUT "$IMDS/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+md() { curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" "$IMDS/meta-data/$1"; }
+
+mkdir -p /etc/webapp /etc/containers/systemd
+cat > /etc/webapp/instance.env <<EOF
+INSTANCE_ID=$(md instance-id)
+AMI_ID=$(md ami-id)
+AZ=$(md placement/availability-zone)
+EOF
+chmod 0644 /etc/webapp/instance.env
+
+cat > /etc/containers/systemd/webapp.container <<'EOF'
+[Unit]
+Description=Web app container
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+ContainerName=webapp
+Image=${image}
+PublishPort=8080:8080
+EnvironmentFile=/etc/webapp/instance.env
+HealthCmd=python3 /opt/app-root/src/healthcheck.py
+HealthInterval=15s
+HealthRetries=3
+HealthOnFailure=kill
+LogDriver=journald
+
+[Service]
+# Log in to ECR before every start (tokens last 12 hours).
+ExecStartPre=/usr/local/bin/ecr-login
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl start webapp.service
