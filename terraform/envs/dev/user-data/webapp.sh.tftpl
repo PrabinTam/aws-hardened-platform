@@ -1,6 +1,7 @@
 #!/bin/bash
 # Boot script for app servers (rendered by Terraform; "image" is filled in).
-# The AMI already has Podman, the AWS CLI and /usr/local/bin/ecr-login.
+# The STIG-hardened AMI already has Podman, the AWS CLI, /usr/local/bin/ecr-login,
+# port 8080 open in firewalld, and its OpenSCAP results in /var/lib/compliance.
 # This script only writes what differs per server and per release:
 #   /etc/webapp/instance.env              instance details for /version
 #   /etc/containers/systemd/webapp.container   the Quadlet unit, pinned to one image
@@ -27,8 +28,12 @@ Wants=network-online.target
 [Container]
 ContainerName=webapp
 Image=${image}
-PublishPort=8080:8080
+# Host networking: the STIG turns off IP forwarding and enables firewalld,
+# which break port publishing. The app listens on the host's port 8080.
+Network=host
 EnvironmentFile=/etc/webapp/instance.env
+# OpenSCAP results from the image build, read-only (Z = SELinux label)
+Volume=/var/lib/compliance:/data/compliance:ro,Z
 HealthCmd=python3 /opt/app-root/src/healthcheck.py
 HealthInterval=15s
 HealthRetries=3
