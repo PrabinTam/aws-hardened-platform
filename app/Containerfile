@@ -1,12 +1,15 @@
-# Red Hat Universal Base Image with Python, runs as non-root user 1001.
-FROM registry.access.redhat.com/ubi9/python-311
+# Official Python image from Docker Hub (Debian-based, slim variant)
+FROM docker.io/library/python:3.12-slim
 
 ARG APP_VERSION=dev
 ARG GIT_SHA=unknown
 ENV APP_VERSION=${APP_VERSION} \
     GIT_SHA=${GIT_SHA} \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# Same non-root user ID and folder as before, so the Quadlet health check still works
+RUN useradd --uid 1001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /opt/app-root/src
 
 COPY requirements.txt .
