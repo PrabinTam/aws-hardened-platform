@@ -2,7 +2,7 @@
 # Backend blocks can't use variables, so this one value is edited by hand.
 terraform {
   backend "s3" {
-    bucket       = "hardened-platform-tfstate-REPLACE_WITH_ACCOUNT_ID"
+    bucket       = "hardened-platform-tfstate-hardened-platform-tfstate-949228118087"
     key          = "envs/dev/terraform.tfstate"
     region       = "us-east-1"
     encrypt      = true
