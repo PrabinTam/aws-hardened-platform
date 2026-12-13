@@ -25,3 +25,9 @@ variable "budget_limit_usd" {
   type        = string
   default     = "25"
 }
+
+variable "github_sub_repo" {
+  description = "Repository part of the OIDC sub claim, if GitHub sends IDs (OWNER@ID/REPO@ID). Defaults to github_repo."
+  type        = string
+  default     = null
+}
