@@ -24,12 +24,7 @@ built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 podman=$(podman --version)
 INFO
 
-<<<<<<< HEAD
-rm -rf /tmp/aws /tmp/awscliv2.zip /tmp/ecr-login
-# Final cleanup happens at the end of harden-and-scan.sh
-=======
 # Clean up so every server boots fresh
 dnf clean all
 rm -rf /tmp/aws /tmp/awscliv2.zip /tmp/ecr-login
 cloud-init clean --logs
->>>>>>> 9b0f697 (Step 2: app, base AMI, VPC endpoints)
