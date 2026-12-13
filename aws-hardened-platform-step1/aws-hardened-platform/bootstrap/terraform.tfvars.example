@@ -1,0 +1,5 @@
+# Copy to terraform.tfvars and fill in.
+github_repo      = "your-github-username/aws-hardened-platform"
+budget_email     = "you@example.com"
+budget_limit_usd = "25"
+region           = "us-east-1"
