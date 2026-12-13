@@ -1,0 +1,83 @@
+name: app
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  REPOSITORY: hardened-platform-webapp
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the image tag
+        id: meta
+        run: |
+          VERSION=$(cat app/VERSION)
+          SHORT_SHA=${GITHUB_SHA::7}
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$VERSION-$SHORT_SHA" >> "$GITHUB_OUTPUT"
+
+      # On pull requests: build only, to prove the image still builds.
+      - name: Build image
+        run: |
+          podman build \
+            --build-arg APP_VERSION=${{ steps.meta.outputs.version }} \
+            --build-arg GIT_SHA=${{ steps.meta.outputs.sha }} \
+            -t webapp:${{ steps.meta.outputs.tag }} \
+            -f app/Containerfile app
+
+      - name: Smoke test the image
+        run: |
+          podman run -d --name smoke -p 8080:8080 webapp:${{ steps.meta.outputs.tag }}
+          for i in $(seq 1 20); do
+            curl -fsS http://localhost:8080/health && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/version
+          podman rm -f smoke
+
+      # On main: push to ECR with an immutable tag.
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: github.event_name != 'pull_request'
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Push to ECR
+        if: github.event_name != 'pull_request'
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="$ACCOUNT.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com"
+          IMAGE="$REGISTRY/$REPOSITORY:${{ steps.meta.outputs.tag }}"
+          aws ecr get-login-password --region ${{ vars.AWS_REGION }} \
+            | podman login --username AWS --password-stdin "$REGISTRY"
+          podman tag webapp:${{ steps.meta.outputs.tag }} "$IMAGE"
+          podman push "$IMAGE"
+          {
+            echo "### Image pushed"
+            echo ""
+            echo "\`$IMAGE\`"
+            echo ""
+            echo "To deploy it, set this in \`terraform/envs/dev/terraform.tfvars\` through a pull request:"
+            echo ""
+            echo '```hcl'
+            echo "app_image_tag = \"${{ steps.meta.outputs.tag }}\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

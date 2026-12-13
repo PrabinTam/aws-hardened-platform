@@ -1,0 +1,68 @@
+name: image
+
+on:
+  pull_request:
+    paths:
+      - "packer/**"
+      - ".github/workflows/image.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packer/**"
+      - ".github/workflows/image.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: image-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packer
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-packer@main
+        with:
+          version: latest
+
+      - name: Init and validate
+        run: |
+          packer init base.pkr.hcl
+          packer fmt -check base.pkr.hcl
+          packer validate -var "git_sha=${GITHUB_SHA::7}" base.pkr.hcl
+
+      # Building an AMI takes ~10 minutes and costs a little, so only on main.
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: github.event_name != 'pull_request'
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - name: Build AMI
+        if: github.event_name != 'pull_request'
+        run: |
+          packer build -color=false \
+            -var "git_sha=${GITHUB_SHA::7}" \
+            -var "region=${{ vars.AWS_REGION }}" \
+            base.pkr.hcl
+
+      - name: Summary
+        if: github.event_name != 'pull_request'
+        run: |
+          AMI=$(jq -r '.builds[-1].artifact_id' manifest.json | cut -d: -f2)
+          {
+            echo "### AMI built"
+            echo ""
+            echo "\`$AMI\`"
+            echo ""
+            echo "Terraform picks the newest \`hardened-platform-base-*\` AMI automatically once \`deploy_app = true\`."
+          } >> "$GITHUB_STEP_SUMMARY"

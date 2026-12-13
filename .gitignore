@@ -15,3 +15,6 @@ bootstrap/terraform.tfvars
 .DS_Store
 .vscode/
 .idea/
+
+# Packer
+packer/manifest.json
