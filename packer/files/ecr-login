@@ -1,0 +1,14 @@
+#!/bin/bash
+# Logs Podman in to this account's ECR registry using the instance role.
+# Works for any account and region: both are read from instance metadata.
+set -euo pipefail
+
+IMDS=http://169.254.169.254/latest
+TOKEN=$(curl -sS -X PUT "$IMDS/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+REGION=$(curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" "$IMDS/meta-data/placement/region")
+ACCOUNT=$(curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" "$IMDS/dynamic/instance-identity/document" \
+  | python3 -c 'import json, sys; print(json.load(sys.stdin)["accountId"])')
+REGISTRY="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
+
+/usr/local/bin/aws ecr get-login-password --region "$REGION" \
+  | /usr/bin/podman login --username AWS --password-stdin "$REGISTRY"
