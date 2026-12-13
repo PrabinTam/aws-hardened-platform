@@ -3,7 +3,7 @@
 set -euxo pipefail
 
 # OS updates and the container runtime
-dnf -y update
+#dnf -y update
 dnf -y install podman unzip
 
 # AWS CLI v2 (used only by ecr-login)
