@@ -1,8 +1,0 @@
-# Copy to terraform.tfvars and fill in.
-github_repo      = "your-github-username/aws-hardened-platform"
-budget_email     = "you@example.com"
-budget_limit_usd = "25"
-region           = "us-east-1"
-
-# Only if the debug step shows IDs in the token's sub claim:
-# github_sub_repo = "your-github-username@12345678/aws-hardened-platform@987654321"
