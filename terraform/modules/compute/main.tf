@@ -1,25 +1,45 @@
 # -----------------------------------------------------------------------------
-# AMI: official Red Hat RHEL 9 (pay-as-you-go). Replaced by our own hardened
-# AMI in step 3.
+# AMI: chosen by the environment (stock Red Hat, then our own builds).
+# Looked up here only to read its root device name.
 # -----------------------------------------------------------------------------
-data "aws_ami" "rhel9" {
-  most_recent = true
-  owners      = ["309956199498"] # Red Hat
+data "aws_ami" "selected" {
+  owners = ["self", "309956199498"] # our account, Red Hat
 
   filter {
-    name   = "name"
-    values = ["RHEL-9.*_HVM-*-x86_64-*-Hourly2-GP3"]
+    name   = "image-id"
+    values = [var.ami_id]
   }
+}
 
-  filter {
-    name   = "architecture"
-    values = ["x86_64"]
-  }
+# -----------------------------------------------------------------------------
+# Server IAM role: pull images from ECR, nothing else (CloudWatch in step 4).
+# Named <project>-workload-* so the CI role is allowed to manage it.
+# -----------------------------------------------------------------------------
+data "aws_iam_policy_document" "ec2_trust" {
+  statement {
+    actions = ["sts:AssumeRole"]
 
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
   }
+}
+
+resource "aws_iam_role" "workload" {
+  name               = var.workload_role_name
+  description        = "Instance role for ${var.name} app servers"
+  assume_role_policy = data.aws_iam_policy_document.ec2_trust.json
+}
+
+resource "aws_iam_role_policy_attachment" "workload_ecr" {
+  role       = aws_iam_role.workload.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+}
+
+resource "aws_iam_instance_profile" "workload" {
+  name = var.workload_role_name
+  role = aws_iam_role.workload.name
 }
 
 # -----------------------------------------------------------------------------
@@ -50,8 +70,8 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_app" {
   ip_protocol                  = "tcp"
 }
 
-# No egress rules yet: the servers can't reach anything. Step 2 adds HTTPS
-# egress to the VPC endpoints for ECR and CloudWatch.
+# Servers may only make HTTPS calls to the VPC endpoints (inside the VPC) and
+# to S3 through its gateway endpoint. No internet access.
 resource "aws_security_group" "app" {
   name        = "${var.name}-app"
   description = "App servers: reachable only from the ALB"
@@ -66,6 +86,24 @@ resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
   from_port                    = var.app_port
   to_port                      = var.app_port
   ip_protocol                  = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "app_https_vpc" {
+  security_group_id = aws_security_group.app.id
+  description       = "HTTPS to VPC interface endpoints (ECR)"
+  cidr_ipv4         = var.vpc_cidr
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "app_https_s3" {
+  security_group_id = aws_security_group.app.id
+  description       = "HTTPS to S3 through the gateway endpoint (image layers)"
+  prefix_list_id    = var.s3_prefix_list_id
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
 }
 
 # -----------------------------------------------------------------------------
@@ -114,11 +152,15 @@ resource "aws_lb_listener" "http" {
 # -----------------------------------------------------------------------------
 resource "aws_launch_template" "app" {
   name_prefix            = "${var.name}-app-"
-  image_id               = data.aws_ami.rhel9.id
+  image_id               = var.ami_id
   instance_type          = var.instance_type
   vpc_security_group_ids = [aws_security_group.app.id]
   user_data              = base64encode(var.user_data)
   update_default_version = true
+
+  iam_instance_profile {
+    name = aws_iam_instance_profile.workload.name
+  }
 
   metadata_options {
     http_endpoint               = "enabled"
@@ -127,7 +169,7 @@ resource "aws_launch_template" "app" {
   }
 
   block_device_mappings {
-    device_name = data.aws_ami.rhel9.root_device_name
+    device_name = data.aws_ami.selected.root_device_name
 
     ebs {
       volume_size           = 20

@@ -19,3 +19,20 @@ variable "az_count" {
     error_message = "An Application Load Balancer needs subnets in at least 2 AZs."
   }
 }
+
+variable "region" {
+  description = "AWS region, used to build endpoint service names."
+  type        = string
+}
+
+variable "interface_endpoints" {
+  description = "AWS services to reach privately (interface endpoints)."
+  type        = list(string)
+  default     = ["ecr.api", "ecr.dkr"]
+}
+
+variable "endpoint_subnet_count" {
+  description = "How many private subnets get endpoint network interfaces (1 keeps dev cheap)."
+  type        = number
+  default     = 1
+}

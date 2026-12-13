@@ -95,11 +95,11 @@ data "aws_iam_policy_document" "github_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Only workflows in this one repository can assume the role.
+    # Only workflows in this one repository can assume the role. GitHub may
+    # send the repo with immutable IDs (OWNER@ID/REPO@ID); see github_sub_repo.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      #values   = ["repo:${var.github_repo}:*"]
       values   = ["repo:${coalesce(var.github_sub_repo, var.github_repo)}:*"]
     }
   }
@@ -211,4 +211,34 @@ resource "aws_budgets_budget" "monthly" {
     notification_type          = "FORECASTED"
     subscriber_email_addresses = [var.budget_email]
   }
+}
+
+# -----------------------------------------------------------------------------
+# 4. Container registry for the app image (shared by every environment)
+# -----------------------------------------------------------------------------
+resource "aws_ecr_repository" "app" {
+  name                 = "${var.project}-webapp"
+  image_tag_mutability = "IMMUTABLE" # a tag always means the same image
+  force_delete         = true        # lets a final teardown remove it with images
+
+  encryption_configuration {
+    encryption_type = "AES256"
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "app" {
+  repository = aws_ecr_repository.app.name
+
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Keep the 20 most recent images"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 20
+      }
+      action = { type = "expire" }
+    }]
+  })
 }
