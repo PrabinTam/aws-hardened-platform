@@ -37,7 +37,7 @@ variable "git_sha" {
 variable "stig_threshold" {
   description = "Minimum OpenSCAP STIG score (0-100) for the AMI to be published."
   type        = number
-  default     = 50
+  default     = 80
 }
 
 locals {
