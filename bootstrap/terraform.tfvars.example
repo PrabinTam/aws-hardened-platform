@@ -1,9 +1,0 @@
-# Copy to terraform.tfvars and fill in.
-github_repo      = "your-github-username/aws-hardened-platform"
-budget_email     = "you@example.com"
-budget_limit_usd = "25"
-region           = "us-east-1"
-
-# The same repo in ID form. Get it with:
-#   gh api repos/OWNER/REPO --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'
-github_sub_repo = "your-github-username@12345678/aws-hardened-platform@987654321"
