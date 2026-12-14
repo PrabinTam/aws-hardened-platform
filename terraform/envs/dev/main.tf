@@ -56,10 +56,10 @@ locals {
 module "network" {
   source = "../../modules/network"
 
-  name     = local.name
-  region   = var.region
-  cidr     = var.vpc_cidr
-  az_count = 2
+  name               = local.name
+  region             = var.region
+  cidr               = var.vpc_cidr
+  availability_zones = var.availability_zones
 }
 
 module "compute" {
@@ -77,4 +77,15 @@ module "compute" {
   desired_capacity   = var.desired_capacity
   user_data          = local.user_data
   tags               = local.tags
+}
+
+module "observability" {
+  source = "../../modules/observability"
+
+  name                    = local.name
+  project                 = var.project
+  region                  = var.region
+  alb_arn_suffix          = module.compute.alb_arn_suffix
+  target_group_arn_suffix = module.compute.target_group_arn_suffix
+  asg_name                = module.compute.asg_name
 }

@@ -51,5 +51,12 @@ TimeoutStartSec=300
 WantedBy=multi-user.target
 EOF
 
+# Start the CloudWatch agent (installed and configured in the AMI). Skipped on
+# older AMIs that don't have it, so the app still starts.
+CWA=/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl
+if [ -x "$CWA" ]; then
+  "$CWA" -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/hardened-platform.json
+fi
+
 systemctl daemon-reload
 systemctl start webapp.service

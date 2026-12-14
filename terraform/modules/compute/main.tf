@@ -12,7 +12,7 @@ data "aws_ami" "selected" {
 }
 
 # -----------------------------------------------------------------------------
-# Server IAM role: pull images from ECR, nothing else (CloudWatch in step 4).
+# Server IAM role: pull images from ECR, send logs and metrics to CloudWatch.
 # Named <project>-workload-* so the CI role is allowed to manage it.
 # -----------------------------------------------------------------------------
 data "aws_iam_policy_document" "ec2_trust" {
@@ -35,6 +35,11 @@ resource "aws_iam_role" "workload" {
 resource "aws_iam_role_policy_attachment" "workload_ecr" {
   role       = aws_iam_role.workload.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+}
+
+resource "aws_iam_role_policy_attachment" "workload_cloudwatch" {
+  role       = aws_iam_role.workload.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
 
 resource "aws_iam_instance_profile" "workload" {
@@ -90,7 +95,7 @@ resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
 
 resource "aws_vpc_security_group_egress_rule" "app_https_vpc" {
   security_group_id = aws_security_group.app.id
-  description       = "HTTPS to VPC interface endpoints (ECR)"
+  description       = "HTTPS to VPC interface endpoints (ECR, CloudWatch)"
   cidr_ipv4         = var.vpc_cidr
   from_port         = 443
   to_port           = 443
