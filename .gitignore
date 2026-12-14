@@ -18,7 +18,5 @@ bootstrap/terraform.tfvars
 
 # Packer
 packer/manifest.json
-<<<<<<< HEAD
 packer/compliance/
-=======
->>>>>>> 9b0f697 (Step 2: app, base AMI, VPC endpoints)
+checkov.txt

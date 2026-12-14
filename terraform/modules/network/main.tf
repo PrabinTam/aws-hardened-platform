@@ -1,9 +1,16 @@
+# Zones are pinned by name, so the network never changes shape on its own when
+# AWS adds a zone (Checkov CKV_AWS_394). The lookup confirms they exist.
 data "aws_availability_zones" "available" {
   state = "available"
+
+  filter {
+    name   = "zone-name"
+    values = var.availability_zones
+  }
 }
 
 locals {
-  azs = slice(data.aws_availability_zones.available.names, 0, var.az_count)
+  azs = data.aws_availability_zones.available.names
 }
 
 resource "aws_vpc" "this" {

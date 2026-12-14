@@ -1,0 +1,22 @@
+# Checkov settings for the infra pipeline.
+# Every skipped check is a deliberate, documented decision for this project.
+directory:
+  - terraform
+framework:
+  - terraform
+compact: true
+quiet: true
+skip-check:
+  # Load balancer: HTTP only, because the project has no domain name or TLS certificate
+  - CKV_AWS_2     # ALB listener uses HTTPS
+  - CKV_AWS_103   # ALB listener uses TLS 1.2
+  - CKV2_AWS_20   # ALB redirects HTTP to HTTPS
+  - CKV_AWS_378   # Target group uses HTTP (traffic stays inside the VPC)
+  - CKV_AWS_260   # Security group allows port 80 from the internet (public load balancer)
+  # Cost and teardown choices for a short-lived course environment
+  - CKV_AWS_91    # ALB access logging
+  - CKV_AWS_150   # ALB deletion protection (the environment is destroyed after each session)
+  - CKV2_AWS_28   # WAF on the public ALB
+  - CKV2_AWS_11   # VPC flow logs
+  - CKV_AWS_338   # Log retention of at least one year (7 days is enough here)
+  - CKV_AWS_158   # Log groups encrypted with a customer-managed KMS key (AWS-managed encryption is used)

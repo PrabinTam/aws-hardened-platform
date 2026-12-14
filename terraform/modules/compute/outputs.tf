@@ -21,3 +21,12 @@ output "ami_name" {
 output "workload_role_name" {
   value = aws_iam_role.workload.name
 }
+
+output "alb_arn_suffix" {
+  description = "Used by CloudWatch metrics for the load balancer."
+  value       = aws_lb.this.arn_suffix
+}
+
+output "target_group_arn_suffix" {
+  value = aws_lb_target_group.app.arn_suffix
+}

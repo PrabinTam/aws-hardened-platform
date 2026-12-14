@@ -9,13 +9,12 @@ variable "cidr" {
   default     = "10.0.0.0/16"
 }
 
-variable "az_count" {
-  description = "Number of Availability Zones. The ALB requires at least 2."
-  type        = number
-  default     = 2
+variable "availability_zones" {
+  description = "Availability Zones to use, by name. The ALB requires at least 2."
+  type        = list(string)
 
   validation {
-    condition     = var.az_count >= 2
+    condition     = length(var.availability_zones) >= 2
     error_message = "An Application Load Balancer needs subnets in at least 2 AZs."
   }
 }
@@ -28,7 +27,7 @@ variable "region" {
 variable "interface_endpoints" {
   description = "AWS services to reach privately (interface endpoints)."
   type        = list(string)
-  default     = ["ecr.api", "ecr.dkr"]
+  default     = ["ecr.api", "ecr.dkr", "logs", "monitoring"]
 }
 
 variable "endpoint_subnet_count" {

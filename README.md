@@ -12,16 +12,18 @@ bootstrap/                 One-time setup, applied locally: state bucket, GitHub
 terraform/
   modules/network/         VPC, public + private subnets, routing, VPC endpoints
   modules/compute/         ALB, security groups, server IAM role, launch template, ASG
+  modules/observability/   CloudWatch log groups, dashboard, unhealthy-host alarm
   envs/dev/                The dev environment (calls the modules)
     terraform.tfvars       What dev runs: deploy_app + app_image_tag
     user-data/             Boot scripts: placeholder (step 1), webapp Quadlet (step 2)
 app/                       Flask app + Containerfile (python:3.12-slim)
-packer/                    STIG-hardened AMI: RHEL 9 + Podman + AWS CLI + ecr-login,
+packer/                    STIG-hardened AMI: RHEL 9 + Podman + AWS CLI + ecr-login + CloudWatch agent,
                            OpenSCAP STIG remediation, scan and score gate
 .github/workflows/
-  infra.yml                Terraform: plan on PR, apply on merge
+  infra.yml                Terraform: fmt + Checkov + plan on PR, apply on merge
   app.yml                  Build + smoke test on PR; push to ECR on merge
   image.yml                Packer validate on PR; build + scan + gate AMI on merge
+.checkov.yaml              Checkov settings and documented skips
 docs/screenshots/          Screenshots for the project write-up
 ```
 
@@ -30,7 +32,7 @@ docs/screenshots/          Screenshots for the project write-up
 - [x] Step 1: Foundation (state backend, OIDC, VPC, ALB, ASG on stock RHEL 9)
 - [x] Step 2: Application container, app pipeline, base AMI, VPC endpoints
 - [x] Step 3: Hardened AMI pipeline (Packer, OpenSCAP STIG remediation and score gate)
-- [ ] Step 4: Checkov, prod approval, rolling deploys, CloudWatch
+- [x] Step 4: Checkov, dev approval, CloudWatch logs, metrics, dashboard and alarm (single dev environment)
 - [ ] Step 5: Validation and documentation
 
 ## Design decisions
@@ -55,6 +57,15 @@ docs/screenshots/          Screenshots for the project write-up
 - **Host networking for the app container.** The STIG disables IP forwarding
   and enables firewalld; host networking avoids both, with port 8080 opened as
   a documented exception.
+- **Security scan on every change.** Checkov scans the Terraform on each pull
+  request. The 11 skipped checks are listed with reasons in `.checkov.yaml`
+  (mostly: no domain or TLS certificate, and cost choices for a short-lived
+  environment).
+- **Logs without internet access.** The CloudWatch agent ships system,
+  security, audit and app logs through private `logs` and `monitoring`
+  endpoints.
+- **Single environment.** The project runs one `dev` environment with a
+  required approval; a production environment would reuse the same modules.
 - **State in S3** with versioning, encryption, TLS-only access and native
   S3 locking (`use_lockfile`).
 

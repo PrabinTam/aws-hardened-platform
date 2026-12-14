@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "terraform/**"
+      - ".checkov.yaml"
       - ".github/workflows/infra.yml"
   push:
     branches: [main]
@@ -39,6 +40,20 @@ jobs:
 
       - name: Check formatting
         run: terraform fmt -check -recursive terraform
+
+      # Security scan of the Terraform code. Settings and documented skips
+      # are in .checkov.yaml at the repo root. Any other finding fails the PR.
+      - name: Checkov security scan
+        run: |
+          pip install --quiet checkov
+          set -o pipefail
+          checkov --config-file .checkov.yaml | tee checkov.txt
+          {
+            echo "### Checkov"
+            echo '```'
+            grep -E "^(Passed|Failed|Skipped) checks|^terraform scan results" checkov.txt || tail -5 checkov.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
