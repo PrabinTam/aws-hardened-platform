@@ -8,8 +8,8 @@ locals {
 # 1. Remote state bucket for all other Terraform configurations
 # -----------------------------------------------------------------------------
 resource "aws_s3_bucket" "tfstate" {
-  bucket = "${var.project}-tfstate-${local.account_id}"
-  force_destroy = true
+  bucket        = "${var.project}-tfstate-${local.account_id}"
+  force_destroy = true # lets the final teardown delete the bucket with all state versions
 }
 
 resource "aws_s3_bucket_versioning" "tfstate" {
