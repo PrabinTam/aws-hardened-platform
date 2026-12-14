@@ -105,6 +105,11 @@ build {
   }
 
   provisioner "file" {
+    source      = "${path.root}/files/cloudwatch-agent.json"
+    destination = "/tmp/cloudwatch-agent.json"
+  }
+
+  provisioner "file" {
     source      = "${path.root}/files/oscap-summary.py"
     destination = "/tmp/oscap-summary.py"
   }
