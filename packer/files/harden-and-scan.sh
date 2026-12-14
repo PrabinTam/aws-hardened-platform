@@ -29,12 +29,13 @@ log "Remediation finished (oscap exit code $?)"
 
 # 3. Documented exceptions: STIG settings this platform deliberately changes.
 cat > "$OUT/exceptions.txt" <<'EXC'
-fapolicyd disabled: it blocks the AWS CLI (installed outside RPM) and container processes; compensated by SELinux enforcing and no inbound access except the app port from the load balancer.
-firewalld allows 8080/tcp: the app port, reachable only from the load balancer security group.
+fapolicyd disabled: it blocks the AWS CLI and CloudWatch agent (installed outside Red Hat repositories) and container processes; compensated by SELinux enforcing and no inbound access except the app port from the load balancer.
+firewalld enabled with 8080/tcp open: the app port, also limited by the security group to the load balancer only.
 EXC
 log "Applying exceptions"
 systemctl disable fapolicyd 2>/dev/null || true
 firewall-offline-cmd --add-port=8080/tcp || exit 1
+systemctl enable firewalld || exit 1
 
 # 4. Fresh scan of the final state (exceptions included).
 log "Scanning the final image"
